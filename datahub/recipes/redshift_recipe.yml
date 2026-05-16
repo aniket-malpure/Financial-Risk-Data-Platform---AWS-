@@ -1,0 +1,58 @@
+# datahub/recipes/redshift_recipe.yml
+# DataHub ingestion recipe — crawls Redshift Serverless for schema lineage
+# Run by Airflow after each successful pipeline load, or manually via:
+#   datahub ingest -c datahub/recipes/redshift_recipe.yml
+
+source:
+  type: redshift
+  config:
+    host_port: "${REDSHIFT_ENDPOINT}:5439"
+    database: "risk_db"
+    username: "${REDSHIFT_USER}"
+    password: "${REDSHIFT_PASSWORD}"
+
+    # Schemas to include — exclude staging (internal scratch tables)
+    schema_pattern:
+      allow:
+        - "risk"
+        - "spectrum_raw"
+      deny:
+        - "staging"
+        - "information_schema"
+        - "pg_catalog"
+
+    # Include materialized views and regular views
+    include_views: true
+    include_table_lineage: true
+    include_column_lineage: true
+
+    # DataHub uses Redshift STL_SCAN / SVV_TABLE_INFO for query-based lineage
+    # This surfaces which tables feed each materialized view automatically
+    table_lineage_mode: stl_scan_based
+
+    # Profile tables to capture row counts and null rates for observability
+    profile_pattern:
+      allow:
+        - "risk.*"
+    profiling:
+      enabled: true
+      profile_table_level_only: false   # column-level profiling enabled
+      max_number_of_fields_to_profile: 50
+
+    # Tag tables with pipeline ownership for discovery
+    stateful_ingestion:
+      enabled: true
+      state_provider:
+        type: datahub
+        config:
+          datahub_api:
+            server: "${DATAHUB_GMS_URL}"
+
+sink:
+  type: datahub-rest
+  config:
+    server: "${DATAHUB_GMS_URL}"
+    token: "${DATAHUB_TOKEN}"
+
+# Run every day after pipeline load — wired to Airflow via emit_datahub_lineage task
+pipeline_name: redshift-risk-platform

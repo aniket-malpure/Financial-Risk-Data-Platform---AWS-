@@ -1,0 +1,113 @@
+# monitoring/cloudwatch/dashboard.json
+# CloudWatch dashboard for the Financial Risk Data Platform
+# Deploy via: aws cloudwatch put-dashboard --dashboard-name risk-platform-dev --dashboard-body file://dashboard.json
+
+{
+  "widgets": [
+    {
+      "type": "text",
+      "x": 0, "y": 0, "width": 24, "height": 1,
+      "properties": {
+        "markdown": "# Financial Risk Data Platform — Operations Dashboard"
+      }
+    },
+
+    {
+      "type": "metric",
+      "x": 0, "y": 1, "width": 8, "height": 6,
+      "properties": {
+        "title": "DMS Replication Lag (seconds)",
+        "view": "timeSeries",
+        "metrics": [
+          ["AWS/DMS", "CDCLatencySource", "ReplicationInstanceIdentifier", "risk-platform-dms-dev",
+            {"stat": "Maximum", "period": 300, "color": "#d62728", "label": "Source Lag"}],
+          ["AWS/DMS", "CDCLatencyTarget", "ReplicationInstanceIdentifier", "risk-platform-dms-dev",
+            {"stat": "Maximum", "period": 300, "color": "#ff7f0e", "label": "Target Lag"}]
+        ],
+        "yAxis": {"left": {"min": 0}},
+        "annotations": {
+          "horizontal": [{"value": 300, "color": "#d62728", "label": "Alert threshold (5 min)"}]
+        },
+        "period": 300
+      }
+    },
+
+    {
+      "type": "metric",
+      "x": 8, "y": 1, "width": 8, "height": 6,
+      "properties": {
+        "title": "Redshift Serverless — Query Concurrency",
+        "view": "timeSeries",
+        "metrics": [
+          ["AWS/Redshift-Serverless", "QueriesRunning", "WorkgroupName", "risk-platform-dev",
+            {"stat": "Maximum", "period": 300, "label": "Running Queries"}],
+          ["AWS/Redshift-Serverless", "QueriesQueued", "WorkgroupName", "risk-platform-dev",
+            {"stat": "Maximum", "period": 300, "color": "#ff7f0e", "label": "Queued Queries"}]
+        ],
+        "yAxis": {"left": {"min": 0}}
+      }
+    },
+
+    {
+      "type": "metric",
+      "x": 16, "y": 1, "width": 8, "height": 6,
+      "properties": {
+        "title": "Redshift Serverless — RPU Utilization",
+        "view": "timeSeries",
+        "metrics": [
+          ["AWS/Redshift-Serverless", "ComputeCapacityUsed", "WorkgroupName", "risk-platform-dev",
+            {"stat": "Average", "period": 300, "label": "RPUs Used"}]
+        ],
+        "annotations": {
+          "horizontal": [{"value": 8, "color": "#d62728", "label": "Base capacity (dev)"}]
+        }
+      }
+    },
+
+    {
+      "type": "metric",
+      "x": 0, "y": 7, "width": 8, "height": 6,
+      "properties": {
+        "title": "ECS — Airflow CPU Utilization",
+        "view": "timeSeries",
+        "metrics": [
+          ["AWS/ECS", "CPUUtilization", "ServiceName", "airflow-webserver", "ClusterName", "financial-risk-platform-dev",
+            {"stat": "Average", "period": 60, "label": "Webserver CPU %"}],
+          ["AWS/ECS", "CPUUtilization", "ServiceName", "airflow-scheduler", "ClusterName", "financial-risk-platform-dev",
+            {"stat": "Average", "period": 60, "color": "#2ca02c", "label": "Scheduler CPU %"}]
+        ],
+        "yAxis": {"left": {"min": 0, "max": 100}}
+      }
+    },
+
+    {
+      "type": "metric",
+      "x": 8, "y": 7, "width": 8, "height": 6,
+      "properties": {
+        "title": "ECS — Airflow Memory Utilization",
+        "view": "timeSeries",
+        "metrics": [
+          ["AWS/ECS", "MemoryUtilization", "ServiceName", "airflow-webserver", "ClusterName", "financial-risk-platform-dev",
+            {"stat": "Average", "period": 60, "label": "Webserver Memory %"}],
+          ["AWS/ECS", "MemoryUtilization", "ServiceName", "airflow-scheduler", "ClusterName", "financial-risk-platform-dev",
+            {"stat": "Average", "period": 60, "color": "#2ca02c", "label": "Scheduler Memory %"}]
+        ],
+        "yAxis": {"left": {"min": 0, "max": 100}}
+      }
+    },
+
+    {
+      "type": "alarm",
+      "x": 16, "y": 7, "width": 8, "height": 6,
+      "properties": {
+        "title": "Active Alarms",
+        "alarms": [
+          "arn:aws:cloudwatch:us-east-1:ACCOUNT_ID:alarm:risk-dms-lag-high",
+          "arn:aws:cloudwatch:us-east-1:ACCOUNT_ID:alarm:risk-airflow-scheduler-down",
+          "arn:aws:cloudwatch:us-east-1:ACCOUNT_ID:alarm:risk-pipeline-no-records",
+          "arn:aws:cloudwatch:us-east-1:ACCOUNT_ID:alarm:risk-redshift-query-queue-high"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+# datahub/recipes/airflow_recipe.yml
+# DataHub ingestion recipe — extracts Airflow DAG lineage
+# Surfaces task-level dependencies, DAG run history, and dataset I/O in DataHub
+
+source:
+  type: airflow
+  config:
+    # Airflow webserver API
+    airflow_base_url: "${AIRFLOW_BASE_URL}"
+    connection:
+      conn_type: HTTP
+      host: "${AIRFLOW_HOST}"
+      login: "${AIRFLOW_USER}"
+      password: "${AIRFLOW_PASSWORD}"
+      port: 8080
+
+    # Capture inlets/outlets defined on Airflow tasks for dataset lineage
+    # Our DAG uses S3KeySensor and RedshiftSQLOperator which DataHub understands
+    capture_ownership_info: true
+    capture_tags_info: true
+
+    # DAG filter — only ingest the risk pipeline and related utility DAGs
+    dag_filter_pattern:
+      allow:
+        - "risk_data_pipeline"
+        - "risk_schema_migration"
+        - "datahub_refresh"
+
+    # Run history: how many past runs to surface in DataHub timeline
+    run_history_days: 30
+
+sink:
+  type: datahub-rest
+  config:
+    server: "${DATAHUB_GMS_URL}"
+    token: "${DATAHUB_TOKEN}"
+
+pipeline_name: airflow-risk-platform
